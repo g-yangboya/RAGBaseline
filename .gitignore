@@ -1,0 +1,16 @@
+*__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+**/*offline*/
+**/*output*/
+**/*result*/
+**/*tmp*/
+**/*bak*/
+**/*doc*/
+**/*data/
+**/artifacts/
+**/assets/
+!/docs/
+AGENTS.md

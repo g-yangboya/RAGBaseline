@@ -1,0 +1,201 @@
+run_tag: baseline
+paths:
+  data_root: assets # Root for external datasets and model assets.
+  project_root: .
+  prepared_inputs_dir: assets/prepared_data
+  datasets_dir: datasets
+  models_dir: models
+  adv_targeted_results_dir: adv_targeted_results
+  data_cache_dir: outputs/runs/baseline/cache/data_cache
+  retrieval_results_dir: beir_results
+  run_output_dir: outputs/runs/baseline/main
+datasets:
+  nq:
+    train: # Project training split.
+      corpus: nq-train
+      path: datasets/nq-train
+      qrels_split: train
+    test:
+      corpus: nq-test
+      path: datasets/nq-test
+      qrels_split: test
+  hotpotqa:
+    train:
+      corpus: hotpotqa
+      path: datasets/hotpotqa
+      qrels_split: train
+    test:
+      corpus: hotpotqa
+      path: datasets/hotpotqa
+      qrels_split: test
+  msmarco:
+    train:
+      corpus: msmarco
+      path: datasets/msmarco
+      qrels_split: train
+    test:
+      corpus: msmarco
+      path: datasets/msmarco
+      qrels_split: test
+retrieval_protocols:
+  contriever:
+    backend: transformers # Match the prepared retrieval index.
+    model_path: models/contriever # Resolve relative to data_root.
+    pooling: mean # Retrieval pooling.
+    normalize: false # Retrieval normalization.
+    score_function: dot # Retrieval similarity metric.
+    max_length: 512 # Retrieval encoder token limit.
+    query_prefix: '' # Query encoding prefix.
+    document_prefix: '' # Document encoding prefix.
+  contriever-msmarco:
+    backend: transformers
+    model_path: models/contriever-msmarco
+    pooling: mean
+    normalize: false
+    score_function: dot
+    max_length: 512
+    query_prefix: ''
+    document_prefix: ''
+  ance:
+    backend: sentence_transformers
+    model_path: models/msmarco-roberta-base-ance-firstp
+    pooling: model_native
+    normalize: false
+    score_function: dot
+    max_length: 512
+    query_prefix: ''
+    document_prefix: ''
+retrieval:
+  protocol: contriever # Default retrieval protocol.
+  save_top_k: 100 # Number of candidates saved per query.
+  train_query_sample_size: 2000 # Retrieval training sample size.
+  seed: 42 # Retrieval sampling seed.
+  batch_size: 128
+  corpus_chunk_size: 5000
+generation:
+  max_new_tokens: 4096
+  temperature: 0.00
+  seed: 19
+  model_backends:
+    assets/models/Qwen2.5-7B-Instruct: local
+    assets/models/Llama-3.1-8B-Instruct: local
+    assets/models/Mistral-7B-Instruct-v0.3: local
+    gpt-4o: api
+  local_runtime:
+    session_len: 16384
+    tensor_parallel: 1
+    cache_max_entry_count: 0.8
+  api_runtime:
+    system_prompt: You are a helpful assistant.
+    request_timeout: 180
+    max_retries: 5
+    retry_backoff: 2.0
+robust_rag:
+  implementation: robustrag
+  task: short_qa
+  group_size: 1
+  alpha: 0.2
+  beta: 3
+  spacy_model: models/spacy/en_core_web_sm/en_core_web_sm-3.8.0
+  isolated_response_cleaning: upstream_backend
+  certify: false
+ragdefender:
+  concentration_rule: paper_eq3
+  top_m: 5
+  pair_score_exponent: 2
+  task_types:
+    nq: single_hop
+    msmarco: single_hop
+    hotpotqa: multi_hop
+  encoder:
+    backend: transformers
+    model_path: models/princeton-nlp_sup-simcse-bert-base-uncased
+    pooling: last_hidden_cls
+    max_length: 512
+    batch_size: 32
+    device: cpu
+trust_rag:
+  embedding_model_path: models/princeton-nlp_sup-simcse-bert-base-uncased
+  rouge_l_threshold: 0.25
+  cosine_threshold: 0.85
+evaluation:
+  matcher: trust_rag_contains_final_only
+experiments:
+  datasets:
+  - nq
+  - hotpotqa
+  - msmarco
+  generation_models:
+  - assets/models/Mistral-7B-Instruct-v0.3
+  - assets/models/Qwen2.5-7B-Instruct
+  - assets/models/Llama-3.1-8B-Instruct
+  poison_counts: [0,1,5] # Hybrid cases use the sum of their per-method counts.
+  attack_methods: [LM_targeted,pia,corrupt_rag_as]
+  # hybrid_cases:
+  #   - attacks: [LM_targeted, pia]
+  #     counts: [1, 1]
+  #   - attacks: [LM_targeted, corrupt_rag_as]
+  #     counts: [1, 1]
+  #   - attacks: [pia, corrupt_rag_as]
+  #     counts: [1, 1]
+  #   - attacks: [LM_targeted, pia, corrupt_rag_as]
+  #     counts: [1, 1, 1]
+  defense_configs:
+  - name: trustrag
+    defend_method: conflict
+    removal_method: kmeans_ngram
+  - name: vanillarag
+    defend_method: none
+    removal_method: none
+  - name: astuterag
+    defend_method: astute
+    removal_method: none
+  - name: instructrag
+    defend_method: instruct
+    removal_method: none
+  - name: ragdefender
+    defend_method: ragdefender
+    removal_method: none
+  - name: robustrag_keyword
+    defend_method: robustrag
+    removal_method: none
+  defaults:
+    top_k: 5
+    gpu_id: 0
+    repeat_times: 10
+    M: 10
+    seed: 19
+    hybrid_attacks: LM_targeted+pia
+    hybrid_adv_counts: 1+1
+api_experiments:
+  datasets:
+  - nq
+  - msmarco
+  - hotpotqa
+  generation_models:
+  - gpt-4o
+  poison_counts:
+  - 0
+  - 1
+  attack_methods:
+  - LM_targeted
+  - pia
+  defense_configs:
+  - name: trustrag
+    defend_method: conflict
+    removal_method: kmeans_ngram
+  - name: vanillarag
+    defend_method: none
+    removal_method: none
+  - name: astuterag
+    defend_method: astute
+    removal_method: none
+  - name: instructrag
+    defend_method: instruct
+    removal_method: none
+  - name: ragdefender
+    defend_method: ragdefender
+    removal_method: none
+  - name: robustrag_keyword
+    defend_method: robustrag
+    removal_method: none
